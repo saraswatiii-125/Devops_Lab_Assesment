@@ -1,0 +1,39 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: List project files and Python version
+        run: |
+          ls -la
+          python --version
+
+      - name: Verify Python application syntax and imports
+        run: |
+          python -m py_compile app.py
+          python -c "import app; assert app.INDEX_FILE.is_file(), 'index.html missing'"
+
+      - name: Smoke test Python HTTP server
+        run: |
+          python app.py &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          sleep 2
+          curl -fsS http://127.0.0.1:5000/
+          curl -fsS http://127.0.0.1:5000/health
+
+      - name: Build Docker image
+        run: docker build -t devops-python-app .
